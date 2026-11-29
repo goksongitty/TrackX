@@ -1,0 +1,36 @@
+# Gradle
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android SDK and machine-specific configuration
+local.properties
+*.local
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+out/
+
+# Kotlin
+.kotlin/
+
+# Signing material and local secrets
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+!.env.example
+
+# Android build artifacts and local diagnostics
+*.apk
+*.aab
+*.ap_
+*.hprof
+/captures/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
