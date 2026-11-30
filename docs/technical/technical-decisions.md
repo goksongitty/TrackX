@@ -16,6 +16,7 @@ This document distinguishes planning decisions from recommendations and unresolv
 | No SMS or call-log permission for the MVP | Reduces permission and distribution-policy risk. |
 | One local user and one currency initially | Keeps the data model focused; broader support is not planned for the MVP. |
 | Behavioural messages should be limited and non-shaming | Reduces notification fatigue and supports user control. |
+| Android namespace is `com.goksongitty.trackx`; app targets API 36 with minimum API 26 | Matches the confirmed application identity and the currently installed SDK baseline. |
 
 ## Recommendations, not yet implementation choices
 
