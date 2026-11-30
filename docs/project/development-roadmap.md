@@ -4,6 +4,40 @@
 
 **Objective:** Create the core domain model and a usable expense ledger.
 
+**Implementation status:**
+
+- [x] Android project scaffold and baseline Gradle build
+- [x] Expense and Category domain models
+- [x] Room entities and DAOs
+- [x] Repository and input validation
+- [x] Expense ViewModel
+- [x] Compose add/edit/delete/history flows
+
+**Change log:**
+
+- **2026-11-29:** Generated the Android Studio Kotlin/Compose project with namespace `com.goksongitty.trackx`.
+- **2026-11-29:** Added baseline Expense and Category domain models.
+- **2026-11-29:** Added model tests for minor-unit amounts, optional expense details, and category defaults.
+- **2026-11-29:** Aligned the app module with minimum SDK 26 and target/compile SDK 36.
+- **2026-11-29:** Verified the baseline and domain-model unit-test build successfully.
+- **2026-11-29:** Added Room 2.8.5 entities, converters, DAOs, and the `TrackXDatabase` Room database.
+- **2026-11-29:** Added an in-memory instrumented database test for expense CRUD and duplicate categories.
+- **2026-11-29:** Verified Room and Android test-source compilation and exported schema version 1 successfully.
+- **2026-11-29:** Runtime database-test execution passed on a connected Moto g57 power device.
+- **2026-11-29:** Added Expense and Category repository interfaces and Room-backed implementations.
+- **2026-11-29:** Added domain validation for amounts, currency codes, categories, timestamps, text limits, and manual/detected source rules.
+- **2026-11-29:** Added entity/domain mappers and repository success/error results.
+- **2026-11-29:** Added local unit tests for expense and category validation; repository build and Android test assembly pass.
+- **2026-11-29:** Added ExpenseUiState and ExpenseViewModel for expense/category observation and add/update/delete actions.
+- **2026-11-29:** Added ViewModel unit tests with fake repositories for success and repository-error states.
+- **2026-11-29:** Added the Compose expense history, add/edit dialog, delete confirmation, category defaults, and amount/date formatting.
+- **2026-11-29:** Wired MainActivity to the Room database, repositories, and ExpenseViewModel.
+- **2026-11-29:** Verified the Compose/UI source, unit tests, and Android debug-test assembly successfully.
+- **2026-11-29:** Added an on-device file-backed Room close/reopen persistence test.
+- **2026-11-29:** Passed 4 on-device instrumented tests: app context, category uniqueness, expense CRUD, and database close/reopen persistence.
+- **2026-11-29:** Confirmed the TrackX database file exists on the connected phone.
+- **2026-11-29:** Milestone 1 implementation and verification are complete.
+
 **Features:**
 
 - Room database
