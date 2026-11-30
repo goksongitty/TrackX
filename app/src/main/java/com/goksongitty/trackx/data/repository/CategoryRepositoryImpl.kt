@@ -60,4 +60,20 @@ class CategoryRepositoryImpl(
             RepositoryResult.Error("Could not archive the category.")
         }
     }
+
+    override suspend fun deleteCategory(categoryId: Long): RepositoryResult<Unit> {
+        if (categoryId <= 0) return RepositoryResult.Error("Cannot delete an invalid category.")
+        if (categoryDao.getById(categoryId) == null) {
+            return RepositoryResult.Error("The category no longer exists.")
+        }
+        if (categoryDao.countExpenses(categoryId) > 0) {
+            return RepositoryResult.Error("Archive this category because it has expenses.")
+        }
+        return try {
+            categoryDao.deleteById(categoryId)
+            RepositoryResult.Success(Unit)
+        } catch (_: Exception) {
+            RepositoryResult.Error("Could not delete the category.")
+        }
+    }
 }

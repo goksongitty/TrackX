@@ -1,7 +1,9 @@
 package com.goksongitty.trackx.data.repository
 
 import com.goksongitty.trackx.data.local.entity.CategoryEntity
+import com.goksongitty.trackx.data.local.entity.BudgetEntity
 import com.goksongitty.trackx.data.local.entity.ExpenseEntity
+import com.goksongitty.trackx.domain.model.Budget
 import com.goksongitty.trackx.domain.model.Category
 import com.goksongitty.trackx.domain.model.Expense
 
@@ -49,6 +51,28 @@ internal fun Expense.toEntity(): ExpenseEntity =
         note = note?.trim()?.ifEmpty { null },
         sourceType = sourceType,
         detectionId = detectionId,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+
+internal fun BudgetEntity.toDomain(): Budget =
+    Budget(
+        id = id,
+        periodType = periodType,
+        periodStart = periodStart,
+        limitMinor = limitMinor,
+        categoryId = categoryId,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+
+internal fun Budget.toEntity(): BudgetEntity =
+    BudgetEntity(
+        id = id,
+        periodType = periodType,
+        periodStart = periodStart,
+        limitMinor = limitMinor,
+        categoryId = categoryId,
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
