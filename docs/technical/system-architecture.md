@@ -1,94 +1,134 @@
 # System Architecture
 
-## 1. Architectural Style
+**Status:** Planning baseline; implementation details and platform targets remain subject to the open decisions below.
 
-The MVP uses MVVM (Model-View-ViewModel) with a repository layer.
+## 1. Goals and boundaries
 
-- **Compose UI:** Renders screens and captures user input.
-- **ViewModels:** Prepare UI state and handle user actions.
-- **Repositories:** Coordinate database and device integrations.
-- **Room:** Persists expenses, categories, budgets, and detection records.
-- **Platform services:** Process notifications and schedule local reminders.
+The MVP is one local-first Android application for one local user. It stores financial records on-device and does not require a backend, account, or network connection for core ledger use.
 
-This is preferable to Clean Architecture for the first release because it provides separation without a large number of boilerplate classes.
+The architecture uses MVVM (Model-View-ViewModel) with a repository layer. This provides clear separation while remaining understandable for an individual developer. The MVP does not introduce multiple Gradle modules or a full Clean Architecture/use-case layer.
 
-## 2. Component Diagram
+The design must preserve these product boundaries:
+
+- Manual expense entry remains available independently of automatic detection.
+- Notification access is optional and user-granted.
+- A notification produces, at most, a candidate for review; it does not silently create a confirmed expense.
+- Only confirmed expenses contribute to the ledger and normal spending analytics.
+- Data and notification content are not uploaded by the MVP.
+
+## 2. Component responsibilities
+
+| Component | Responsibility |
+|---|---|
+| Compose UI | Renders screens, collects user input, and displays state. It does not call DAOs directly. |
+| ViewModels | Handle screen actions and expose lifecycle-aware UI state. |
+| Repositories | Provide application-facing operations and coordinate local persistence and platform-facing flows. |
+| Room database | Stores categories, confirmed expenses, budgets, detected candidates, and merchant rules as defined in the [database design](database-design.md). |
+| Domain calculations | Calculate validated spending and budget results from confirmed data; avoid embedding these rules in UI components. |
+| Notification Listener | Receives notifications only when the user has granted Android notification-listener access. |
+| Source-specific parser | Interprets an explicitly supported notification format and returns a candidate or an unsupported/invalid result. It does not write confirmed expenses. |
+| Reminder scheduling | Uses Android notifications and, if adopted for the reminder milestone, WorkManager and DataStore for scheduling and preferences. |
+
+Keep the initial implementation in a single Android app module with the package boundaries described in [planned project structure](project-structure.md). Add layers only when they solve a demonstrated need.
+
+## 3. Component and data-flow diagram
 
 ```mermaid
 flowchart LR
-    UI[Compose Screens] --> VM[ViewModels]
+    UI[Compose UI] --> VM[ViewModels]
     VM --> REP[Repositories]
-    REP --> ROOM[(Room Database)]
-    REP --> DET[Transaction Detection Service]
-    DET --> NLP[Notification Listener]
-    NLP --> PAR[UPI Notification Parser]
-    PAR --> DET
-    DET --> REVIEW[Detection Review UI]
-    REP --> ANAL[Analytics Service]
-    REP --> NOTIF[Notification Scheduler]
+    REP --> DB[(Room Database)]
+    REP --> CALC[Domain calculations]
+    CALC --> REP
+
+    SYS[Android notification system] --> LISTENER[Notification Listener]
+    LISTENER --> PARSER[Supported-source parser]
+    PARSER --> DETREP[Detection repository]
+    DETREP --> DB
+    VM --> DETREP
+
+    REP --> REM[Reminder scheduling]
+    REM --> OSNOTIF[Android notifications]
 ```
 
-## 3. Transaction Detection Pipeline
+### Manual expense flow
 
-```mermaid
-flowchart TD
-    N[Eligible Android Notification] --> V[Source and Content Validation]
-    V --> P[Source-Specific Parser]
-    P --> C{Required fields found?}
-    C -->|No| I[Ignore or mark unsupported]
-    C -->|Yes| D[Duplicate Check]
-    D -->|Duplicate candidate| R[Flag for Review]
-    D -->|No duplicate| S[Store Pending Detection]
-    S --> U[User Reviews and Confirms]
-    U --> E[Create Expense]
-```
+Compose screen -> ViewModel -> expense repository -> Room -> updated UI state.
 
-## 4. Technology choices
+After save, the app calculates impact from the confirmed ledger and the applicable budget. Editing or deleting an expense causes affected totals to be recalculated.
 
-See [technology stack](technology-stack.md) for selected technologies, alternatives, dependency timing, and version compatibility. See [technical decisions](technical-decisions.md) for confirmed choices and unresolved items.
+### Detected transaction flow
 
-## 5. Data Flow
+Android notification system -> notification listener -> supported-source parser -> detection repository -> pending candidate in Room -> review UI.
 
-### Manual entry
+If the user confirms a candidate, the application writes the confirmed expense and updates the candidate's status consistently in one database transaction. A candidate may be corrected or rejected before confirmation. Candidate impact is provisional and is not included in confirmed-ledger analytics.
 
-Compose screen -> ViewModel -> Expense repository -> Room transaction -> updated UI state.
+Detailed source eligibility, parsing, validation, confidence, deduplication, and parser test rules belong in the separate transaction detection workflow, which is not yet finalized.
 
-### Detected entry
+### Budget and analytics flow
 
-Notification listener -> parser -> pending detection repository -> Room -> review screen -> confirmed expense -> analytics recalculation.
+Expense repository -> domain calculations over confirmed expenses and configured budgets -> ViewModel state -> Compose UI.
 
-### Budget calculation
+Candidate impact, when shown, is calculated separately and identified as an estimate; it does not change stored ledger totals or budget history.
 
-Expense repository -> date/category filtering -> analytics calculation -> ViewModel state -> Compose UI.
+### Reminder flow
 
-## 6. Notification Handling
+When behavioural reminders are implemented, reminder rules read permitted local budget and expense summaries, respect user preferences, and schedule an Android notification. WorkManager and DataStore are planned for the later reminder milestone, not required for the initial expense-ledger milestone.
 
-Notification access is optional and must be treated as a separate, explicit feature. The application should:
+## 4. Persistence and source-of-truth rules
 
-- Request access only when the user selects detection setup
-- Explain why access is needed
-- Ignore packages without a known supported format
-- Store parser outcomes, not raw notification content
-- Permit immediate disablement
-- Keep impact and reminder notifications generic enough on lock screens to avoid exposing sensitive merchant or account details
+- Room is the source of truth for confirmed expenses, categories, budgets, detection candidates, and merchant rules.
+- DataStore is intended for simple preferences such as quiet hours, reminder settings, and cooldown metadata; it is not a financial ledger.
+- The database entity and relationship definitions are maintained in [database-design.md](database-design.md).
+- A pending candidate is distinct from an expense. It must not be counted in normal totals or budgets until confirmed.
+- Confirming a detection must prevent the same candidate from creating multiple expenses.
+- Financial values should use integer minor units or another decimal-safe representation, as recorded in the database design and technical decisions.
 
-## 7. Security and Privacy
+## 5. Permission and failure behavior
 
-- Store local financial data in the application database
-- Use Android app sandboxing
-- Avoid logging amounts, merchant names, account details, or notification text
-- Encrypting at rest should be considered once Android Keystore (hardware-backed key storage) and backup behaviour are evaluated.
-- Prevent database export of sensitive data unless the user requests it
-- Include a clear privacy and permission explanation
+- Ask for notification-listener access only when the user chooses to enable detection, and explain its purpose first.
+- If access is missing or revoked, keep manual entry and existing ledger operations available and stop further notification processing.
+- Ignore sources and formats not explicitly supported.
+- If a notification is malformed, incomplete, or ambiguous, do not create a confirmed expense. Any candidate-handling detail belongs in the detection workflow.
+- If local persistence fails, surface an actionable error; do not report a candidate or expense as saved when the write failed.
+- Do not log raw notification text, account details, merchant names, or sensitive amounts.
 
-## 8. Scalability Boundaries
+Exact parser failure categories and user messages remain **TBD** for the detection workflow.
 
-The architecture may initially support:
+## 6. Privacy and security
+
+- Keep MVP financial data and notification parsing on-device.
+- Use Android application sandboxing and avoid unnecessary permissions.
+- Do not upload raw transaction or notification content.
+- Keep lock-screen notification content generic enough to avoid exposing merchant or account details.
+- Do not include sensitive transaction data in diagnostics or crash logs.
+- Database encryption, Android Keystore use, and backup behavior require evaluation before being selected; they are not established implementation decisions.
+- User-requested export, if included, is handled as an explicit local operation; format and included data are **TBD**.
+
+## 7. Technology references
+
+The selected and planned technologies, alternatives, dependency timing, and version compatibility are documented in [technology-stack.md](technology-stack.md). Confirmed choices and unresolved decisions are listed in [technical-decisions.md](technical-decisions.md).
+
+## 8. Scalability boundaries
+
+The initial architecture targets:
 
 - One local user
 - One currency
-- One primary category per expense
-- One app process
-- Moderate transaction volume
+- One primary category per expense, subject to the category requirement decision
+- One app process and one Android app module
+- Moderate personal transaction volume
+- Offline ledger use
 
-Cloud synchronization or multi-device support should require a separate architecture revision rather than being added as an MVP flag.
+Cloud synchronization, multiple users, direct banking APIs, and additional modules require a separate product and architecture review; they are not implicit extension points for the MVP.
+
+## 9. Open decisions
+
+- Android application ID / Kotlin namespace and supported SDK range
+- Supported notification sources and exact parsing workflow
+- Category-required versus uncategorized expense behavior
+- Currency, locale, and reporting time-zone rules
+- Exact reminder scheduling and user-preference behavior
+- Encryption-at-rest and backup policy
+
+See [technical decisions](technical-decisions.md) for the current decision register and [known limitations](../project/known-limitations.md) for platform constraints.
