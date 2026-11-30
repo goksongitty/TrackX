@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.goksongitty.trackx.data.local.entity.CategoryEntity
 import com.goksongitty.trackx.data.local.entity.ExpenseEntity
 import com.goksongitty.trackx.domain.model.ExpenseSource
+import com.goksongitty.trackx.domain.model.BudgetPeriodType
+import com.goksongitty.trackx.data.local.entity.BudgetEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -25,6 +27,7 @@ class TrackXDatabaseTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, TrackXDatabase::class.java)
+            .addCallback(TrackXDatabase.budgetUniquenessCallback)
             .allowMainThreadQueries()
             .build()
     }
@@ -158,5 +161,64 @@ class TrackXDatabaseTest {
 
         reopenedDatabase.close()
         context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun budgetConstraintsAndExpenseAggregationWork() = runTest {
+        val categoryId = database.categoryDao().insert(
+            CategoryEntity(
+                name = "Food",
+                iconKey = "restaurant",
+                isArchived = false,
+                createdAt = 1_735_689_600_000,
+            )
+        )
+        val periodStart = 1_735_689_600_000
+        val periodEnd = 1_735_948_800_000
+
+        database.budgetDao().insert(
+            BudgetEntity(
+                periodType = BudgetPeriodType.MONTHLY,
+                periodStart = periodStart,
+                limitMinor = 10_000,
+                categoryId = null,
+                createdAt = periodStart,
+                updatedAt = periodStart,
+            )
+        )
+        var duplicateOverallRejected = false
+        try {
+            database.budgetDao().insert(
+                BudgetEntity(
+                    periodType = BudgetPeriodType.MONTHLY,
+                    periodStart = periodStart,
+                    limitMinor = 12_000,
+                    categoryId = null,
+                    createdAt = periodStart,
+                    updatedAt = periodStart,
+                )
+            )
+        } catch (_: Exception) {
+            duplicateOverallRejected = true
+        }
+        assertEquals(true, duplicateOverallRejected)
+
+        database.expenseDao().insert(
+            ExpenseEntity(
+                amountMinor = 1250,
+                currencyCode = "INR",
+                occurredAt = periodStart,
+                categoryId = categoryId,
+                merchantName = null,
+                note = null,
+                sourceType = ExpenseSource.MANUAL,
+                detectionId = null,
+                createdAt = periodStart,
+                updatedAt = periodStart,
+            )
+        )
+        assertEquals(1250L, database.expenseDao().getOverallSpentMinor(periodStart, periodEnd))
+        assertEquals(1250L, database.expenseDao().getCategorySpentMinor(categoryId, periodStart, periodEnd))
+        assertEquals(1250L, database.expenseDao().getCategoryTotals(periodStart, periodEnd).single().totalMinor)
     }
 }

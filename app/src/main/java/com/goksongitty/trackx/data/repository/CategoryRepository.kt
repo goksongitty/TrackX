@@ -11,4 +11,6 @@ interface CategoryRepository {
     suspend fun updateCategory(category: Category): RepositoryResult<Category>
 
     suspend fun archiveCategory(categoryId: Long): RepositoryResult<Unit>
+
+    suspend fun deleteCategory(categoryId: Long): RepositoryResult<Unit>
 }

@@ -111,5 +111,8 @@ class ExpenseViewModelTest {
 
         override suspend fun archiveCategory(categoryId: Long): RepositoryResult<Unit> =
             RepositoryResult.Success(Unit)
+
+        override suspend fun deleteCategory(categoryId: Long): RepositoryResult<Unit> =
+            RepositoryResult.Success(Unit)
     }
 }

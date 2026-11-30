@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.goksongitty.trackx.domain.model.Expense
+import com.goksongitty.trackx.domain.model.Budget
+import com.goksongitty.trackx.domain.model.Category
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,11 +43,19 @@ fun ExpenseScreen(
     onDeleteExpense: (Long) -> Unit,
     onEnsureDefaultCategories: () -> Unit,
     onClearMessages: () -> Unit,
+    onAddCategory: (Category) -> Unit = {},
+    onUpdateCategory: (Category) -> Unit = {},
+    onArchiveCategory: (Long) -> Unit = {},
+    onDeleteCategory: (Long) -> Unit = {},
+    onSaveBudget: (Budget) -> Unit = {},
+    onDeleteBudget: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showForm by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<Expense?>(null) }
     var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
+    var showCategories by remember { mutableStateOf(false) }
+    var showBudgets by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -61,7 +72,13 @@ fun ExpenseScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text("TrackX") })
+            TopAppBar(
+                title = { Text("TrackX") },
+                actions = {
+                    TextButton(onClick = { showBudgets = true }) { Text("Budgets") }
+                    TextButton(onClick = { showCategories = true }) { Text("Categories") }
+                },
+            )
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -75,25 +92,27 @@ fun ExpenseScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        if (uiState.expenses.isEmpty() && !uiState.isLoading) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("No expenses yet")
-                Text("Tap + to add your first expense")
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                BudgetOverviewCard(uiState = uiState)
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            if (uiState.expenses.isEmpty() && !uiState.isLoading) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("No expenses yet")
+                        Text("Tap + to add your first expense")
+                    }
+                }
+            } else {
                 items(uiState.expenses, key = { it.id }) { expense ->
                     ExpenseCard(
                         expense = expense,
@@ -151,6 +170,80 @@ fun ExpenseScreen(
                 }
             },
         )
+    }
+
+    if (showCategories) {
+        CategoryDialog(
+            categories = uiState.categories,
+            onDismiss = { showCategories = false },
+            onAdd = onAddCategory,
+            onUpdate = onUpdateCategory,
+            onArchive = onArchiveCategory,
+            onDelete = onDeleteCategory,
+        )
+    }
+
+    if (showBudgets) {
+        BudgetDialog(
+            periodStart = uiState.periodStart,
+            categories = uiState.categories,
+            existingBudgets = uiState.budgets,
+            onDismiss = { showBudgets = false },
+            onSave = { budget ->
+                onSaveBudget(budget)
+                showBudgets = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun BudgetOverviewCard(uiState: ExpenseUiState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Monthly budgets", fontWeight = FontWeight.Bold)
+            val overall = uiState.overallBudgetSummary
+            if (overall?.limitMinor != null) {
+                Text(
+                    "Overall: spent ${ExpenseFormat.formatAmountMinor(overall.spentMinor)} / " +
+                        "limit ${ExpenseFormat.formatAmountMinor(overall.limitMinor)}"
+                )
+                Text(
+                    "Remaining ${ExpenseFormat.formatAmountMinor(overall.remainingMinor ?: 0)}"
+                )
+                LinearProgressIndicator(
+                    progress = { (overall.progressPercent ?: 0).coerceIn(0, 100) / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text("Overall budget not configured")
+            }
+            uiState.categoryBudgetSummaries.forEach { summary ->
+                val categoryName = uiState.categories
+                    .firstOrNull { it.id == summary.budget?.categoryId }
+                    ?.name
+                    ?: "Category"
+                val limit = summary.limitMinor
+                if (limit != null) {
+                    Text(
+                        "$categoryName: spent ${ExpenseFormat.formatAmountMinor(summary.spentMinor)} / " +
+                            "limit ${ExpenseFormat.formatAmountMinor(limit)}"
+                    )
+                    Text(
+                        "Remaining ${ExpenseFormat.formatAmountMinor(summary.remainingMinor ?: 0)}"
+                    )
+                    LinearProgressIndicator(
+                        progress = { (summary.progressPercent ?: 0).coerceIn(0, 100) / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
     }
 }
 

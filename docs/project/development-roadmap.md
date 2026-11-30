@@ -65,10 +65,29 @@
 
 **Features:**
 
-- Category management
-- Monthly budget
-- Optional category budgets
-- Remaining budget calculation
+- [x] Category creation and renaming
+- [x] Category archival and hard-delete protection
+- [x] Monthly overall budget
+- [x] Optional category budgets
+- [x] Remaining budget and progress calculation
+
+**Implementation status:**
+
+- [x] Room budget entity and migration from version 1 to 2
+- [x] Overall/category expense aggregation queries
+- [x] Budget and category domain validation/repositories
+- [x] Budget UI on the expense screen
+- [x] Unit tests for validator and month calculations
+- [x] Instrumented database tests for migration, constraints, and aggregation
+
+**Change log:**
+
+- **2026-11-30:** Added the Room `budgets` entity, DAO, migration, schema export, and expense aggregation queries.
+- **2026-11-30:** Added budget domain models, validation, pure month/calculation logic, repository mappings, and category delete/archive operations.
+- **2026-11-30:** Added budget and category management dialogs to the existing Compose expense screen.
+- **2026-11-30:** Added validator, calculator, migration, constraint, and aggregation tests.
+- **2026-11-30:** Exported database schemas for migration-test assets and aligned Room test serialization dependencies.
+- **2026-11-30:** Verified the unit suite and 6 connected Android instrumented tests on the Moto g57 power device.
 
 **Technical concepts:**
 
