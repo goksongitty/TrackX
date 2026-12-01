@@ -10,15 +10,16 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 class BudgetCalculatorTest {
     @Test
     fun handlesMonthLengthsYearTransitionsAndCategoryTotals() {
         val februaryStart = Instant.parse("2024-02-15T12:00:00Z").toEpochMilli()
         val marchStart = Instant.parse("2024-03-15T12:00:00Z").toEpochMilli()
-        val normalizedFebruary = BudgetCalculator.monthStart(februaryStart)
-        val normalizedMarch = BudgetCalculator.monthStart(marchStart)
-        val februaryEnd = BudgetCalculator.monthEnd(februaryStart)
+        val normalizedFebruary = BudgetCalculator.monthStart(februaryStart, ZoneOffset.UTC)
+        val normalizedMarch = BudgetCalculator.monthStart(marchStart, ZoneOffset.UTC)
+        val februaryEnd = BudgetCalculator.monthEnd(februaryStart, ZoneOffset.UTC)
         assertEquals(normalizedMarch, februaryEnd)
 
         val expenses = listOf(
@@ -27,9 +28,9 @@ class BudgetCalculatorTest {
             expense(Instant.parse("2024-02-25T12:00:00Z").toEpochMilli(), 700, 2),
             expense(marchStart, 9999, 1),
         )
-        assertEquals(3500L, BudgetCalculator.calculateSpent(expenses, februaryStart, 1))
-        assertEquals(4200L, BudgetCalculator.calculateSpent(expenses, februaryStart))
-        assertEquals(9999L, BudgetCalculator.calculateSpent(expenses, marchStart))
+        assertEquals(3500L, BudgetCalculator.calculateSpent(expenses, februaryStart, 1, ZoneOffset.UTC))
+        assertEquals(4200L, BudgetCalculator.calculateSpent(expenses, februaryStart, zoneId = ZoneOffset.UTC))
+        assertEquals(9999L, BudgetCalculator.calculateSpent(expenses, marchStart, zoneId = ZoneOffset.UTC))
     }
 
     @Test
@@ -70,7 +71,7 @@ class BudgetCalculatorTest {
     @Test
     fun overBudgetReturnsNegativeRemainingAmount() {
         val budget = Budget(
-            periodStart = BudgetCalculator.monthStart(1_735_689_600_000),
+            periodStart = BudgetCalculator.monthStart(1_735_689_600_000, ZoneOffset.UTC),
             limitMinor = 1000,
             createdAt = 1,
             updatedAt = 1,

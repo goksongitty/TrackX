@@ -15,14 +15,16 @@ object BudgetCalculator {
     ): Long {
         val month = Instant.ofEpochMilli(timestampMillis).atZone(zoneId).toLocalDate()
             .let(YearMonth::from)
-        return month.atDay(1)
-            .atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        return month.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
     }
 
-    fun monthEnd(periodStartMillis: Long): Long =
+    fun monthEnd(
+        periodStartMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): Long =
         Instant.ofEpochMilli(periodStartMillis).atZone(ZoneOffset.UTC).toLocalDate()
             .let { YearMonth.from(it).plusMonths(1).atDay(1) }
-            .let { it.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
+            .let { it.atStartOfDay(zoneId).toInstant().toEpochMilli() }
 
     fun getMonthRange(
         timestampMillis: Long,
