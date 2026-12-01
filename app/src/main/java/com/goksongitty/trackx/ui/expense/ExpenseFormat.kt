@@ -5,23 +5,26 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 object ExpenseFormat {
     private val dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
     private val inputDateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    private val amountPattern = Regex("""\d+(?:\.\d{1,2})?""")
 
     fun parseAmountMinor(text: String): Long? {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return null
+        if (!amountPattern.matches(trimmed)) return null
         return try {
             val amount = BigDecimal(trimmed)
             if (amount.signum() <= 0) return null
-            if (amount.scale() > 2) return null
             amount.setScale(2, RoundingMode.UNNECESSARY)
                 .movePointRight(2)
                 .longValueExact()
-        } catch (_: Exception) {
+        } catch (_: NumberFormatException) {
+            null
+        } catch (_: ArithmeticException) {
             null
         }
     }
@@ -32,15 +35,30 @@ object ExpenseFormat {
             .setScale(2)
             .toPlainString()
 
-    fun parseDate(text: String): Long? =
+    fun parseDate(text: String, zoneId: ZoneId = ZoneId.systemDefault()): Long? =
         try {
             LocalDate.parse(text.trim(), inputDateFormatter)
-                .atStartOfDay(ZoneId.systemDefault())
+                .atStartOfDay(zoneId)
                 .toInstant()
                 .toEpochMilli()
         } catch (_: Exception) {
             null
         }
+
+    fun datePickerMillis(text: String): Long? =
+        try {
+            LocalDate.parse(text.trim(), inputDateFormatter)
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+        } catch (_: Exception) {
+            null
+        }
+
+    fun formatDateFromPickerMillis(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneOffset.UTC)
+            .format(inputDateFormatter)
 
     fun formatDate(epochMillis: Long): String =
         Instant.ofEpochMilli(epochMillis)

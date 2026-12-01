@@ -13,8 +13,10 @@ import com.goksongitty.trackx.domain.model.Expense
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 class ExpenseViewModel(
     private val expenseRepository: ExpenseRepository,
@@ -25,8 +27,20 @@ class ExpenseViewModel(
     val uiState: StateFlow<ExpenseUiState> = _uiState.asStateFlow()
 
     init {
-        val periodStart = BudgetCalculator.monthStart(System.currentTimeMillis())
-        _uiState.update { it.copy(periodStart = periodStart) }
+        refreshPeriod()
+        viewModelScope.launch {
+            if (categoryRepository.observeCategories().first().isNotEmpty()) return@launch
+            val now = System.currentTimeMillis()
+            listOf("Food", "Transport", "Shopping", "Bills", "Other").forEach { name ->
+                when (val result = categoryRepository.addCategory(Category(name = name, createdAt = now))) {
+                    is RepositoryResult.Success -> Unit
+                    is RepositoryResult.Error -> {
+                        _uiState.update { it.copy(errorMessage = result.message) }
+                        return@launch
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             expenseRepository.observeExpenses().collect { expenses ->
                 _uiState.update {
@@ -233,16 +247,14 @@ class ExpenseViewModel(
         }
     }
 
-    fun ensureDefaultCategories() {
-        viewModelScope.launch {
-            if (_uiState.value.categories.isNotEmpty()) return@launch
-            val now = System.currentTimeMillis()
-            listOf("Food", "Transport", "Shopping", "Bills", "Other").forEach { name ->
-                categoryRepository.addCategory(
-                    Category(name = name, createdAt = now)
-                )
-            }
-        }
+    fun refreshPeriod(
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ) {
+        val periodStart = BudgetCalculator.monthStart(nowMillis, zoneId)
+        if (_uiState.value.periodStart == periodStart) return
+        _uiState.update { it.copy(periodStart = periodStart) }
+        recalculateBudgetSummaries()
     }
 
     fun clearMessages() {
