@@ -101,25 +101,30 @@
 
 ## Milestone 3: Summaries and Navigation
 
-**Objective:** Give the user an understandable overview.
+**Objective:** Give the user an understandable overview while keeping screens, ViewModels, and date math clean for future milestones.
 
 **Features:**
 
-- Dashboard
-- Daily, weekly, and monthly totals
-- Category breakdown
+- 3-tab bottom navigation (Dashboard, Expenses, Budgets & Categories)
+- Dashboard with daily, weekly, and monthly totals
+- Category breakdown with visual progress bars
 - Month-over-month comparison
-- Search and filters
+- Search and filters (merchant/note query, category, and date presets)
+- Improved expense form inputs (`DatePickerDialog`, numeric decimal keypad, Material icons)
+- Local timezone (`ZoneId.systemDefault()`) support in `BudgetCalculator` and period summaries
+- Feature-level ViewModels (splitting `ExpenseViewModel`) wired via a lightweight `AppContainer`
 
 **Technical concepts:**
 
-- Compose navigation
-- Chart or custom progress UI
-- Derived and cached data
+- Compose navigation (`NavigationBar` + screen routes)
+- Custom progress UI & Material 3 typography hierarchy
+- Derived and cached data (`AnalyticsCalculator` + `StateFlow`)
+- Per-screen ViewModels & simple manual DI (`AppContainer`)
+- Timezone-aware date boundaries (`ZoneId`)
 
-**Testing:** Date filtering, empty data, currency formatting
+**Testing:** Date filtering, timezone/midnight boundaries, empty data, currency formatting, search/filter state
 
-**Completion:** Core dashboard and expense list produce correct results.
+**Completion:** Core dashboard, search/filters, and 3-tab navigation produce accurate results and are cleanly decoupled for Milestone 4.
 
 ## Milestone 4: Detection Foundation
 
