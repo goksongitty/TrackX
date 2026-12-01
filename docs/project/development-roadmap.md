@@ -119,6 +119,27 @@
 
 **Testing:** Date filtering, empty data, currency formatting
 
+**Implementation status:**
+
+- [x] Pure analytics models and calculator
+- [x] Configurable timezone support in budget month calculations
+- [x] Dashboard, expense list, and manage ViewModels
+- [x] Shared Compose navigation with bottom navigation
+- [x] Dashboard summaries and category breakdown
+- [x] Expense search and date/category filters
+- [x] Material 3 expense date picker and decimal amount input
+- [x] Dedicated manage screen for categories and budgets
+- [x] Lightweight AppContainer dependency wiring
+- [x] Analytics, timezone, Dashboard, and ExpenseList unit tests
+
+**Change log:**
+
+- **2026-11-30:** Added Jetpack Compose navigation and Material Icons, the shared TrackX navigation shell, and three feature destinations.
+- **2026-11-30:** Added timezone-aware budget boundaries and pure analytics calculations for daily, weekly, monthly, category, comparison, and filtering operations.
+- **2026-11-30:** Added AppContainer centralization and separate Dashboard, ExpenseList, and Manage ViewModels.
+- **2026-11-30:** Replaced the combined expense screen responsibilities with a dashboard, filtered expense list, and dedicated manage screen.
+- **2026-11-30:** Verified 29 unit tests, connected device instrumented tests, and the debug APK build.
+
 **Completion:** Core dashboard and expense list produce correct results.
 
 ## Milestone 4: Detection Foundation
