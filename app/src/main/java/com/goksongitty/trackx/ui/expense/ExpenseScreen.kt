@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.ZoneId
 import com.goksongitty.trackx.domain.model.Expense
 import com.goksongitty.trackx.domain.model.Budget
 import com.goksongitty.trackx.domain.model.Category
@@ -41,7 +44,7 @@ fun ExpenseScreen(
     onAddExpense: (Expense) -> Unit,
     onUpdateExpense: (Expense) -> Unit,
     onDeleteExpense: (Long) -> Unit,
-    onEnsureDefaultCategories: () -> Unit,
+    onRefreshPeriod: () -> Unit,
     onClearMessages: () -> Unit,
     onAddCategory: (Category) -> Unit = {},
     onUpdateCategory: (Category) -> Unit = {},
@@ -59,7 +62,18 @@ fun ExpenseScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
-        onEnsureDefaultCategories()
+        while (true) {
+            val now = System.currentTimeMillis()
+            val zoneId = ZoneId.systemDefault()
+            val nextMonthStart = LocalDate.now(zoneId)
+                .plusMonths(1)
+                .withDayOfMonth(1)
+                .atStartOfDay(zoneId)
+                .toInstant()
+                .toEpochMilli()
+            delay((nextMonthStart - now).coerceAtLeast(1L))
+            onRefreshPeriod()
+        }
     }
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         val message = uiState.errorMessage ?: uiState.successMessage

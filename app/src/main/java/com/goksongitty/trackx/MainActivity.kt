@@ -20,6 +20,8 @@ import com.goksongitty.trackx.ui.expense.ExpenseScreen
 import com.goksongitty.trackx.ui.expense.ExpenseViewModel
 
 class MainActivity : ComponentActivity() {
+    private var expenseViewModel: ExpenseViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -40,13 +42,14 @@ class MainActivity : ComponentActivity() {
                         budgetRepository,
                     )
                 )
+                this@MainActivity.expenseViewModel = expenseViewModel
                 val uiState by expenseViewModel.uiState.collectAsState()
                 ExpenseScreen(
                     uiState = uiState,
                     onAddExpense = expenseViewModel::addExpense,
                     onUpdateExpense = expenseViewModel::updateExpense,
                     onDeleteExpense = expenseViewModel::deleteExpense,
-                    onEnsureDefaultCategories = expenseViewModel::ensureDefaultCategories,
+                    onRefreshPeriod = expenseViewModel::refreshPeriod,
                     onClearMessages = expenseViewModel::clearMessages,
                     onAddCategory = expenseViewModel::addCategory,
                     onUpdateCategory = expenseViewModel::updateCategory,
@@ -58,6 +61,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        expenseViewModel?.refreshPeriod()
     }
 }
 

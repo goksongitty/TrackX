@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 class BudgetCalculatorTest {
     @Test
@@ -28,6 +30,32 @@ class BudgetCalculatorTest {
         assertEquals(3500L, BudgetCalculator.calculateSpent(expenses, februaryStart, 1))
         assertEquals(4200L, BudgetCalculator.calculateSpent(expenses, februaryStart))
         assertEquals(9999L, BudgetCalculator.calculateSpent(expenses, marchStart))
+    }
+
+    @Test
+    fun countsLocalJanuaryFirstExpenseInJanuaryForPositiveOffsetZones() {
+        val zoneId = ZoneId.of("Asia/Kolkata")
+        val localJanuaryFirst =
+            LocalDate.of(2024, 1, 1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val januaryStart = BudgetCalculator.monthStart(localJanuaryFirst, zoneId)
+        assertEquals(
+            Instant.parse("2024-01-01T00:00:00Z").toEpochMilli(),
+            januaryStart,
+        )
+        val expenses = listOf(
+            expense(
+                localJanuaryFirst,
+                1000,
+                1,
+            ),
+            expense(
+                LocalDate.of(2023, 12, 31).atStartOfDay(zoneId).toInstant().toEpochMilli(),
+                2500,
+                1,
+            ),
+        )
+
+        assertEquals(1000L, BudgetCalculator.calculateSpent(expenses, januaryStart, zoneId = zoneId))
     }
 
     @Test

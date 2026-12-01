@@ -3,6 +3,7 @@ package com.goksongitty.trackx.ui.expense
 import com.goksongitty.trackx.data.repository.CategoryRepository
 import com.goksongitty.trackx.data.repository.ExpenseRepository
 import com.goksongitty.trackx.data.repository.RepositoryResult
+import com.goksongitty.trackx.domain.BudgetCalculator
 import com.goksongitty.trackx.domain.model.Category
 import com.goksongitty.trackx.domain.model.Expense
 import com.goksongitty.trackx.domain.model.ExpenseSource
@@ -20,6 +21,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseViewModelTest {
@@ -60,6 +63,49 @@ class ExpenseViewModelTest {
         assertNull(state.successMessage)
     }
 
+    @Test
+    fun initializesDefaultCategoriesOnlyWhenDatabaseIsEmpty() = runTest(dispatcher) {
+        val emptyRepository = FakeCategoryRepository(initialCategories = emptyList())
+        ExpenseViewModel(FakeExpenseRepository(), emptyRepository)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(5, emptyRepository.addedCategories)
+        assertEquals(
+            listOf("Food", "Transport", "Shopping", "Bills", "Other"),
+            emptyRepository.observeCategories().first().map { it.name },
+        )
+
+        val existingRepository = FakeCategoryRepository()
+        ExpenseViewModel(FakeExpenseRepository(), existingRepository)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, existingRepository.addedCategories)
+    }
+
+    @Test
+    fun refreshPeriodUpdatesWhenMonthChanges() = runTest(dispatcher) {
+        val viewModel = ExpenseViewModel(FakeExpenseRepository(), FakeCategoryRepository())
+        viewModel.refreshPeriod(
+            Instant.parse("2024-01-31T23:59:00Z").toEpochMilli(),
+            ZoneOffset.UTC,
+        )
+        assertEquals(
+            BudgetCalculator.monthStart(
+                Instant.parse("2024-01-15T12:00:00Z").toEpochMilli(),
+                ZoneOffset.UTC,
+            ),
+            viewModel.uiState.first().periodStart,
+        )
+
+        viewModel.refreshPeriod(Instant.parse("2024-02-01T00:00:00Z").toEpochMilli(), ZoneOffset.UTC)
+        assertEquals(
+            BudgetCalculator.monthStart(
+                Instant.parse("2024-02-15T12:00:00Z").toEpochMilli(),
+                ZoneOffset.UTC,
+            ),
+            viewModel.uiState.first().periodStart,
+        )
+    }
+
     private fun validExpense() = Expense(
         amountMinor = 1250,
         currencyCode = "INR",
@@ -96,15 +142,22 @@ class ExpenseViewModelTest {
             RepositoryResult.Success(Unit)
     }
 
-    private class FakeCategoryRepository : CategoryRepository {
-        private val categories = MutableStateFlow<List<Category>>(
-            listOf(Category(id = 1, name = "Food", createdAt = 1_735_689_600_000))
-        )
+    private class FakeCategoryRepository(
+        initialCategories: List<Category> =
+            listOf(Category(id = 1, name = "Food", createdAt = 1_735_689_600_000)),
+    ) : CategoryRepository {
+        private val categories = MutableStateFlow(initialCategories)
+        var addedCategories = 0
+            private set
 
         override fun observeCategories(): Flow<List<Category>> = categories
 
-        override suspend fun addCategory(category: Category): RepositoryResult<Category> =
-            RepositoryResult.Success(category)
+        override suspend fun addCategory(category: Category): RepositoryResult<Category> {
+            val saved = category.copy(id = (categories.value.size + 1).toLong())
+            categories.value = categories.value + saved
+            addedCategories++
+            return RepositoryResult.Success(saved)
+        }
 
         override suspend fun updateCategory(category: Category): RepositoryResult<Category> =
             RepositoryResult.Success(category)
