@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -25,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.goksongitty.trackx.domain.model.Category
 import com.goksongitty.trackx.domain.model.Expense
@@ -82,24 +85,34 @@ fun ExpenseFormDialog(
                     onValueChange = { amount = it },
                     label = { Text("Amount (INR)") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row {
-                    OutlinedTextField(
-                        value = date,
-                        onValueChange = { date = it },
-                        label = { Text("Date (YYYY-MM-DD)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            datePickerState.selectedDateMillis =
-                                ExpenseFormat.datePickerMillis(date)
-                            showDatePicker = true
-                        },
-                    ) {
-                        Text("Pick")
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = {},
+                    label = { Text("Date (YYYY-MM-DD)") },
+                    readOnly = true,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        TextButton(
+                            onClick = {
+                                datePickerState.selectedDateMillis =
+                                    ExpenseFormat.datePickerMillis(date)
+                                showDatePicker = true
+                            },
+                        ) {
+                            Text("Pick")
+                        }
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.filter { !it.isArchived }.take(4).forEach { category ->
+                        AssistChip(
+                            onClick = { selectedCategory = category },
+                            label = { Text(category.name) },
+                        )
                     }
                 }
                 ExposedDropdownMenuBox(
@@ -130,6 +143,7 @@ fun ExpenseFormDialog(
                                     categoryMenuExpanded = false
                                 },
                             )
+
                         }
                     }
                 }
